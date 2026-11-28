@@ -31,11 +31,21 @@ namespace DuckSoup.Bootstrap
         [SerializeField] private SettingsPanelView pauseSettings;
 
         [Header("Session")]
-        [SerializeField, Min(1f)] private float gameDuration = 90f;
-        [SerializeField, Min(0.1f)] private float ingredientRevealSeconds = 3f;
-        [SerializeField, Min(0.1f)] private float recipeReplacementSeconds = 1.5f;
-        [SerializeField, Min(0.1f)] private float tokenRefillSeconds = 1.2f;
-        [SerializeField, Min(0.1f)] private float timeUpDisplaySeconds = 2f;
+        [SerializeField, Min(1f)]
+        private float gameDuration = 90f;
+
+        [SerializeField, Min(0.1f)]
+        private float ingredientRevealSeconds = 3f;
+
+        [SerializeField, Min(0.1f)]
+        private float recipeReplacementSeconds = 1.5f;
+
+        [SerializeField, Min(0.1f)]
+        private float tokenRefillSeconds = 1.2f;
+
+        [SerializeField, Min(0.1f)]
+        private float timeUpDisplaySeconds = 2f;
+
         [SerializeField] private int randomSeed = 2026;
 
         [Header("Conveyor (only for conveyor_table)")]
@@ -67,7 +77,6 @@ namespace DuckSoup.Bootstrap
         private void Awake()
         {
             SinglePlayerRewardHandoff.Clear();
-
             Time.timeScale = 1f;
 
             if (boardView == null || gameView == null)
@@ -156,6 +165,11 @@ namespace DuckSoup.Bootstrap
                     timeUpDisplaySeconds);
 
                 initialized = true;
+
+                Debug.Log(
+                    $"[1P] Mesa: {launchRequest.TableId}; " +
+                    $"cinta: {conveyorSelected}.",
+                    this);
             }
             catch (Exception ex)
             {
@@ -209,12 +223,12 @@ namespace DuckSoup.Bootstrap
         private bool CanPause()
         {
             return initialized &&
-                isActiveAndEnabled &&
-                !paused &&
-                !leaving &&
-                !session.IsTimeUp &&
-                stateMachine.CurrentStateName ==
-                    nameof(SinglePlayerPlayingState);
+                   isActiveAndEnabled &&
+                   !paused &&
+                   !leaving &&
+                   !session.IsTimeUp &&
+                   stateMachine.CurrentStateName ==
+                   nameof(SinglePlayerPlayingState);
         }
 
         private bool TryPause()
@@ -223,8 +237,8 @@ namespace DuckSoup.Bootstrap
                 return false;
 
             paused = true;
-            timeScaleBeforePause = Time.timeScale;
 
+            timeScaleBeforePause = Time.timeScale;
             Time.timeScale = 0f;
 
             boardView.SetInputEnabled(false);
@@ -240,8 +254,8 @@ namespace DuckSoup.Bootstrap
                 resumeCountdown == null &&
                 isActiveAndEnabled)
             {
-                resumeCountdown =
-                    StartCoroutine(ResumeAfterCountdown());
+                resumeCountdown = StartCoroutine(
+                    ResumeAfterCountdown());
             }
         }
 
@@ -265,8 +279,12 @@ namespace DuckSoup.Bootstrap
 
         private bool TryAbandonRun()
         {
-            if (!paused || leaving || resumeCountdown != null)
+            if (!paused ||
+                leaving ||
+                resumeCountdown != null)
+            {
                 return false;
+            }
 
             leaving = true;
 
@@ -285,6 +303,9 @@ namespace DuckSoup.Bootstrap
 
             try
             {
+                // Este valor ya incluye las sumas de los combos.
+                int finalScore = session.CompletedRecipes;
+
                 int previousTotal =
                     progressStore.GetTotalRecipesCompleted();
 
@@ -292,16 +313,18 @@ namespace DuckSoup.Bootstrap
                     progressStore.GetTableHighScore(
                         launchRequest.TableId);
 
+                // Sumar la puntuacion completa al total del perfil.
+                // Tambien actualizar el record de esta mesa.
                 progressStore.RegisterSinglePlayerRun(
                     launchRequest.TableId,
-                    session.ActualRecipesCompleted,
-                    session.CompletedRecipes);
+                    finalScore);
 
                 resultSaved = true;
 
+                // Mostrar en +N RECIPES el mismo valor guardado.
                 SinglePlayerRewardHandoff.Queue(
                     previousTotal,
-                    session.ActualRecipesCompleted,
+                    finalScore,
                     launchRequest.TableId,
                     previousHighScore,
                     progressStore.GetTableHighScore(
@@ -328,9 +351,9 @@ namespace DuckSoup.Bootstrap
             SceneFadeTransition.LoadScene(mainMenuSceneName);
         }
 
-        private void OnApplicationPause(bool applicationPaused)
+        private void OnApplicationPause(bool paused)
         {
-            if (applicationPaused)
+            if (paused)
                 boardView?.CancelAllDrags();
         }
 
