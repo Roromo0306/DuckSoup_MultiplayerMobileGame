@@ -22,6 +22,13 @@ namespace DuckSoup.Features.Audio
         WildcardDuckUsed,
         PoopUsed,
         CompleteRecipeUsed,
-        ExtraComboTimeUsed
+        ExtraComboTimeUsed,
+
+        BronzeMedalReward,
+        SilverMedalReward,
+        GoldMedalReward,
+        MasterMedalReward,
+        MedalSelectorPop,
+        LastSecondsTick
     }
 }

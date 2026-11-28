@@ -495,9 +495,33 @@ PrefabInstance:
       value: 
       objectReference: {fileID: 8300000, guid: f221976b1df32b547879857ea163c24b, type: 3}
     - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
+      propertyPath: goldMedalReward
+      value: 
+      objectReference: {fileID: 8300000, guid: 98646ae98c90924448e496528d3fe3b2, type: 3}
+    - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
+      propertyPath: lastSecondsTick
+      value: 
+      objectReference: {fileID: 8300000, guid: 24f4bd4eef4055e4ab85ed1e30fbf231, type: 3}
+    - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
+      propertyPath: medalSelectorPop
+      value: 
+      objectReference: {fileID: 8300000, guid: 50729ee02ae155043a22b168e787be92, type: 3}
+    - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
       propertyPath: wildcardDuckUsed
       value: 
       objectReference: {fileID: 8300000, guid: 1cdec11ecbc702a459d73c55da6a473b, type: 3}
+    - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
+      propertyPath: bronzeMedalReward
+      value: 
+      objectReference: {fileID: 8300000, guid: 9e2f2d6c6de71ed4abf236bf568362e0, type: 3}
+    - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
+      propertyPath: masterMedalReward
+      value: 
+      objectReference: {fileID: 8300000, guid: 6f212c65cfd294a459dfb9db501979c9, type: 3}
+    - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
+      propertyPath: silverMedalReward
+      value: 
+      objectReference: {fileID: 8300000, guid: 207ed2861fecc4949a6311d1e57f10fd, type: 3}
     - target: {fileID: 2678436521538386007, guid: ec514583de790214d8478939d2d2d82d, type: 3}
       propertyPath: completeRecipeUsed
       value: 

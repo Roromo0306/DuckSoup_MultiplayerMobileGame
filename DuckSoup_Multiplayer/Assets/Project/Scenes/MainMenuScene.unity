@@ -9671,6 +9671,11 @@ MonoBehaviour:
   floatSpeed: 2
   openSeconds: 0.45
   closeSeconds: 0.22
+  menuMusicFader: {fileID: 1761114240}
+  medalMusicMultiplier: 0.25
+  musicLowerSeconds: 0.2
+  musicRestoreSeconds: 0.4
+  medalSoundFadeSeconds: 0.2
   showDebugLogs: 1
 --- !u!4 &1076881040
 Transform:

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using DuckSoup.Features.Audio;
 using DuckSoup.Features.GameFeel.Menu;
 using UnityEngine;
 using UnityEngine.UI;
@@ -74,7 +75,6 @@ namespace DuckSoup.Features.Menu.Views
         private MedalImages master = new MedalImages();
 
         [Header("Unlock animation")]
-
         [SerializeField, Min(0f)]
         private float initialDelaySeconds = 0.25f;
 
@@ -95,7 +95,6 @@ namespace DuckSoup.Features.Menu.Views
         private readonly bool[] unlocked = new bool[4];
 
         private Coroutine animation;
-
         private TableDisplayData currentTable;
         private int currentHighScore;
 
@@ -105,8 +104,6 @@ namespace DuckSoup.Features.Menu.Views
         {
             highScore = Math.Max(0, highScore);
 
-            // Un refresco del mismo estado no reinicia
-            // la animacion que ya se esta reproduciendo.
             if (animation != null &&
                 table == currentTable &&
                 highScore == currentHighScore)
@@ -121,25 +118,19 @@ namespace DuckSoup.Features.Menu.Views
             currentHighScore = highScore;
 
             unlocked[0] =
-                table != null &&
-                highScore >= table.BronzeScore;
+                table != null && highScore >= table.BronzeScore;
 
             unlocked[1] =
-                table != null &&
-                highScore >= table.SilverScore;
+                table != null && highScore >= table.SilverScore;
 
             unlocked[2] =
-                table != null &&
-                highScore >= table.GoldScore;
+                table != null && highScore >= table.GoldScore;
 
             unlocked[3] =
-                table != null &&
-                highScore >= table.MasterScore;
+                table != null && highScore >= table.MasterScore;
 
             ApplyFinalState();
 
-            // El efecto espera hasta que el selector
-            // este visible y muestre la mesa correcta.
             if (table == null ||
                 !isActiveAndEnabled ||
                 !SinglePlayerRewardHandoff.TryConsumeSelectorMedalReward(
@@ -163,12 +154,8 @@ namespace DuckSoup.Features.Menu.Views
             if (newMedals.Count == 0)
                 return;
 
-            // Las medallas nuevas siguen bloqueadas
-            // hasta que les llega su turno.
             foreach (MedalRewardKind kind in newMedals)
-            {
                 medals[(int)kind]?.Render(false);
-            }
 
             animation = StartCoroutine(
                 AnimateUnlocks(newMedals));
@@ -203,9 +190,7 @@ namespace DuckSoup.Features.Menu.Views
                     medals[(int)newMedals[i]];
 
                 if (medal != null)
-                {
                     yield return Pop(medal);
-                }
 
                 if (i < newMedals.Count - 1 &&
                     betweenMedalsSeconds > 0f)
@@ -225,19 +210,17 @@ namespace DuckSoup.Features.Menu.Views
             medal.Render(true);
             medal.SetUnlockedScale(startScale);
 
-            float elapsed = 0f;
+            DuckSoupSoundPlayer.Play(
+                DuckSoupSoundId.MedalSelectorPop);
 
-            float duration = Mathf.Max(
-                0.05f,
-                popSeconds);
+            float elapsed = 0f;
+            float duration = Mathf.Max(0.05f, popSeconds);
 
             while (elapsed < duration)
             {
                 elapsed += Time.unscaledDeltaTime;
 
-                float t = Mathf.Clamp01(
-                    elapsed / duration);
-
+                float t = Mathf.Clamp01(elapsed / duration);
                 float scale;
 
                 if (t < 0.65f)
@@ -257,8 +240,7 @@ namespace DuckSoup.Features.Menu.Views
                 }
                 else
                 {
-                    float p =
-                        (t - 0.65f) / 0.35f;
+                    float p = (t - 0.65f) / 0.35f;
 
                     scale = Mathf.Lerp(
                         peakScale,
@@ -280,9 +262,7 @@ namespace DuckSoup.Features.Menu.Views
                 return;
 
             for (int i = 0; i < medals.Length; i++)
-            {
                 medals[i]?.Render(unlocked[i]);
-            }
         }
 
         private void StopAnimation()

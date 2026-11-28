@@ -1,4 +1,6 @@
+using System.Collections;
 using DuckSoup.Features.PowerUps;
+using DuckSoup.Features.GameFeel.Menu;
 using UnityEngine;
 
 namespace DuckSoup.Features.Audio
@@ -9,6 +11,9 @@ namespace DuckSoup.Features.Audio
     {
         [Header("Audio Source - DuckSoupMixer / SFX")]
         [SerializeField] private AudioSource sfxSource;
+
+        [Header("Medal AudioSource - optional, created automatically")]
+        [SerializeField] private AudioSource medalRewardSource;
 
         [Header("Main Menu")]
         [SerializeField] private AudioClip buttonClick;
@@ -39,6 +44,18 @@ namespace DuckSoup.Features.Audio
         [SerializeField] private AudioClip completeRecipeUsed;
         [SerializeField] private AudioClip extraComboTimeUsed;
 
+        [Header("Medal reward popup")]
+        [SerializeField] private AudioClip bronzeMedalReward;
+        [SerializeField] private AudioClip silverMedalReward;
+        [SerializeField] private AudioClip goldMedalReward;
+        [SerializeField] private AudioClip masterMedalReward;
+
+        [Header("Medals in table selector")]
+        [SerializeField] private AudioClip medalSelectorPop;
+
+        [Header("Last 3 seconds of gameplay")]
+        [SerializeField] private AudioClip lastSecondsTick;
+
         [Header("Two Player Results")]
         [SerializeField] private AudioClip winner;
         [SerializeField] private AudioClip confetti;
@@ -51,6 +68,9 @@ namespace DuckSoup.Features.Audio
         [SerializeField] private bool warnAboutMissingClips;
 
         private static DuckSoupSoundPlayer instance;
+
+        private Coroutine medalFade;
+        private float medalNormalVolume = 1f;
 
         private void Awake()
         {
@@ -70,6 +90,8 @@ namespace DuckSoup.Features.Audio
             sfxSource.spatialBlend = 0f;
             sfxSource.pitch = 1f;
 
+            PrepareMedalSource();
+
             DontDestroyOnLoad(gameObject);
         }
 
@@ -80,9 +102,10 @@ namespace DuckSoup.Features.Audio
 
             AudioClip clip = instance.GetClip(soundId);
 
-            instance.PlayClip(
-                clip,
-                soundId.ToString());
+            if (IsMedalReward(soundId))
+                instance.PlayMedalClip(clip, soundId.ToString());
+            else
+                instance.PlayClip(clip, soundId.ToString());
         }
 
         public static void PlayCombo(int multiplier)
@@ -102,7 +125,6 @@ namespace DuckSoup.Features.Audio
                     break;
 
                 case PowerTokenKind.Poison:
-                    // Poison es el nombre interno que ya usa la caca.
                     Play(DuckSoupSoundId.PoopUsed);
                     break;
 
@@ -112,6 +134,28 @@ namespace DuckSoup.Features.Audio
 
                 case PowerTokenKind.ExtraComboTime:
                     Play(DuckSoupSoundId.ExtraComboTimeUsed);
+                    break;
+            }
+        }
+
+        public static void PlayMedalReward(MedalRewardKind kind)
+        {
+            switch (kind)
+            {
+                case MedalRewardKind.Bronze:
+                    Play(DuckSoupSoundId.BronzeMedalReward);
+                    break;
+
+                case MedalRewardKind.Silver:
+                    Play(DuckSoupSoundId.SilverMedalReward);
+                    break;
+
+                case MedalRewardKind.Gold:
+                    Play(DuckSoupSoundId.GoldMedalReward);
+                    break;
+
+                case MedalRewardKind.Master:
+                    Play(DuckSoupSoundId.MasterMedalReward);
                     break;
             }
         }
@@ -132,14 +176,148 @@ namespace DuckSoup.Features.Audio
                 return;
             }
 
-            AudioClip clip = instance.duckVoices[duckIndex];
-
             instance.PlayClip(
-                clip,
+                instance.duckVoices[duckIndex],
                 "Duck " + (duckIndex + 1));
         }
 
-        private void PlayClip(AudioClip clip, string label)
+        private static bool IsMedalReward(DuckSoupSoundId id)
+        {
+            return id == DuckSoupSoundId.BronzeMedalReward ||
+                   id == DuckSoupSoundId.SilverMedalReward ||
+                   id == DuckSoupSoundId.GoldMedalReward ||
+                   id == DuckSoupSoundId.MasterMedalReward;
+        }
+
+        private void PrepareMedalSource()
+        {
+            if (medalRewardSource == null ||
+                medalRewardSource == sfxSource)
+            {
+                medalRewardSource =
+                    gameObject.AddComponent<AudioSource>();
+            }
+
+            medalRewardSource.playOnAwake = false;
+            medalRewardSource.loop = false;
+            medalRewardSource.spatialBlend = 0f;
+            medalRewardSource.pitch = 1f;
+
+            if (sfxSource != null)
+            {
+                medalRewardSource.outputAudioMixerGroup =
+                    sfxSource.outputAudioMixerGroup;
+            }
+        }
+
+        private void PlayMedalClip(
+            AudioClip clip,
+            string label)
+        {
+            StopMedalNow();
+
+            if (clip == null)
+            {
+                if (warnAboutMissingClips)
+                {
+                    Debug.LogWarning(
+                        "[DuckSoupAudio] Missing clip: " + label,
+                        this);
+                }
+
+                return;
+            }
+
+            PrepareMedalSource();
+
+            medalNormalVolume =
+                sfxSource != null ? sfxSource.volume : 1f;
+
+            medalRewardSource.volume = medalNormalVolume;
+            medalRewardSource.mute =
+                sfxSource != null && sfxSource.mute;
+
+            medalRewardSource.clip = clip;
+            medalRewardSource.Play();
+        }
+
+        public static void FadeOutMedalReward(float seconds)
+        {
+            if (instance != null)
+                instance.BeginMedalFade(seconds);
+        }
+
+        public static void StopMedalReward()
+        {
+            if (instance != null)
+                instance.StopMedalNow();
+        }
+
+        private void BeginMedalFade(float seconds)
+        {
+            if (medalFade != null)
+            {
+                StopCoroutine(medalFade);
+                medalFade = null;
+            }
+
+            if (medalRewardSource == null ||
+                !medalRewardSource.isPlaying ||
+                seconds <= 0f ||
+                !isActiveAndEnabled)
+            {
+                StopMedalNow();
+                return;
+            }
+
+            medalFade = StartCoroutine(FadeMedal(seconds));
+        }
+
+        private IEnumerator FadeMedal(float seconds)
+        {
+            float initialVolume = medalRewardSource.volume;
+            float elapsed = 0f;
+
+            while (elapsed < seconds)
+            {
+                elapsed += Time.unscaledDeltaTime;
+
+                float t = Mathf.Clamp01(elapsed / seconds);
+
+                medalRewardSource.volume = Mathf.Lerp(
+                    initialVolume,
+                    0f,
+                    Mathf.SmoothStep(0f, 1f, t));
+
+                yield return null;
+            }
+
+            medalRewardSource.Stop();
+            medalRewardSource.clip = null;
+            medalRewardSource.volume = medalNormalVolume;
+
+            medalFade = null;
+        }
+
+        private void StopMedalNow()
+        {
+            if (medalFade != null)
+            {
+                StopCoroutine(medalFade);
+                medalFade = null;
+            }
+
+            if (medalRewardSource == null)
+                return;
+
+            medalRewardSource.Stop();
+            medalRewardSource.clip = null;
+            medalRewardSource.volume = medalNormalVolume;
+        }
+
+        private void PlayClip(
+            AudioClip clip,
+            string label)
         {
             if (sfxSource == null)
                 return;
@@ -156,7 +334,6 @@ namespace DuckSoup.Features.Audio
                 return;
             }
 
-            // Permite varios efectos simultaneos.
             sfxSource.PlayOneShot(clip);
         }
 
@@ -166,64 +343,62 @@ namespace DuckSoup.Features.Audio
             {
                 case DuckSoupSoundId.ButtonClick:
                     return buttonClick;
-
                 case DuckSoupSoundId.CloseWindow:
                     return closeWindow;
-
                 case DuckSoupSoundId.CountdownSequence:
                     return countdownSequence;
-
                 case DuckSoupSoundId.CountdownTick:
                     return countdownTick;
-
                 case DuckSoupSoundId.CountdownGo:
                     return countdownGo;
-
                 case DuckSoupSoundId.IngredientTap:
                     return ingredientTap;
-
                 case DuckSoupSoundId.CorrectIngredient:
                     return correctIngredient;
-
                 case DuckSoupSoundId.IncorrectIngredient:
                     return incorrectIngredient;
-
                 case DuckSoupSoundId.RecipeCompleted:
                     return recipeCompleted;
-
                 case DuckSoupSoundId.TimeUp:
                     return timeUp;
-
                 case DuckSoupSoundId.Winner:
                     return winner;
-
                 case DuckSoupSoundId.Confetti:
                     return confetti;
-
                 case DuckSoupSoundId.CardLocked:
                     return cardLocked;
-
                 case DuckSoupSoundId.ComboX2:
                     return comboX2;
-
                 case DuckSoupSoundId.ComboX3:
                     return comboX3;
-
                 case DuckSoupSoundId.WildcardDuckUsed:
                     return wildcardDuckUsed;
-
                 case DuckSoupSoundId.PoopUsed:
                     return poopUsed;
-
                 case DuckSoupSoundId.CompleteRecipeUsed:
                     return completeRecipeUsed;
-
                 case DuckSoupSoundId.ExtraComboTimeUsed:
                     return extraComboTimeUsed;
-
+                case DuckSoupSoundId.BronzeMedalReward:
+                    return bronzeMedalReward;
+                case DuckSoupSoundId.SilverMedalReward:
+                    return silverMedalReward;
+                case DuckSoupSoundId.GoldMedalReward:
+                    return goldMedalReward;
+                case DuckSoupSoundId.MasterMedalReward:
+                    return masterMedalReward;
+                case DuckSoupSoundId.MedalSelectorPop:
+                    return medalSelectorPop;
+                case DuckSoupSoundId.LastSecondsTick:
+                    return lastSecondsTick;
                 default:
                     return null;
             }
+        }
+
+        private void OnDisable()
+        {
+            StopMedalNow();
         }
 
         private void OnDestroy()

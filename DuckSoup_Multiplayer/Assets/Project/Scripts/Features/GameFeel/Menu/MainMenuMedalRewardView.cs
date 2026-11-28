@@ -1,7 +1,9 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using DuckSoup.Features.Audio;
 using DuckSoup.Features.Menu.Views;
+using DuckSoup.Features.Transitions;
 using TMPro;
 using UnityEngine;
 using UnityEngine.UI;
@@ -50,6 +52,21 @@ namespace DuckSoup.Features.GameFeel.Menu
         [SerializeField, Min(0.05f)]
         private float closeSeconds = 0.22f;
 
+        [Header("Reward audio")]
+        [SerializeField] private SceneMusicFader menuMusicFader;
+
+        [SerializeField, Range(0f, 1f)]
+        private float medalMusicMultiplier = 0.25f;
+
+        [SerializeField, Min(0f)]
+        private float musicLowerSeconds = 0.2f;
+
+        [SerializeField, Min(0f)]
+        private float musicRestoreSeconds = 0.4f;
+
+        [SerializeField, Min(0f)]
+        private float medalSoundFadeSeconds = 0.2f;
+
         [Header("Debug")]
         [SerializeField] private bool showDebugLogs = true;
 
@@ -66,6 +83,10 @@ namespace DuckSoup.Features.GameFeel.Menu
         private bool transitioning;
         private bool showing;
 
+        private bool musicDucked;
+        private bool ownsRewardAudio;
+
+        private float musicMultiplierBeforeReward = 1f;
         private float effectTime;
 
         private void Awake()
@@ -106,16 +127,10 @@ namespace DuckSoup.Features.GameFeel.Menu
             }
 
             if (popupCanvasGroup == null)
-            {
-                popupCanvasGroup =
-                    popupRoot.GetComponent<CanvasGroup>();
-            }
+                popupCanvasGroup = popupRoot.GetComponent<CanvasGroup>();
 
             if (popupCanvasGroup == null)
-            {
-                popupCanvasGroup =
-                    popupRoot.AddComponent<CanvasGroup>();
-            }
+                popupCanvasGroup = popupRoot.AddComponent<CanvasGroup>();
 
             originalScale = visualRoot.localScale;
 
@@ -151,8 +166,7 @@ namespace DuckSoup.Features.GameFeel.Menu
                     "', record anterior=" +
                     reward.PreviousHighScore +
                     ", record actual=" +
-                    reward.HighScore +
-                    ".");
+                    reward.HighScore + ".");
 
                 return false;
             }
@@ -189,8 +203,8 @@ namespace DuckSoup.Features.GameFeel.Menu
             }
 
             StopAllCoroutines();
-
             transition = null;
+
             pending.Clear();
 
             foreach (MedalRewardKind kind in medals)
@@ -225,30 +239,24 @@ namespace DuckSoup.Features.GameFeel.Menu
                 sequenceFinished = null;
 
                 HideNow();
+                RestoreMenuMusic(false);
 
-                // Al cerrar la ultima medalla, mostrar las recetas.
+                ownsRewardAudio = false;
+
                 completed?.Invoke();
 
                 return;
             }
 
+            LowerMenuMusic();
+            ownsRewardAudio = true;
+
             MedalRewardKind kind = pending.Dequeue();
 
-            SetMedal(
-                bronzeImage,
-                kind == MedalRewardKind.Bronze);
-
-            SetMedal(
-                silverImage,
-                kind == MedalRewardKind.Silver);
-
-            SetMedal(
-                goldImage,
-                kind == MedalRewardKind.Gold);
-
-            SetMedal(
-                masterImage,
-                kind == MedalRewardKind.Master);
+            SetMedal(bronzeImage, kind == MedalRewardKind.Bronze);
+            SetMedal(silverImage, kind == MedalRewardKind.Silver);
+            SetMedal(goldImage, kind == MedalRewardKind.Gold);
+            SetMedal(masterImage, kind == MedalRewardKind.Master);
 
             titleText.text = "CONGRATULATIONS";
 
@@ -268,17 +276,56 @@ namespace DuckSoup.Features.GameFeel.Menu
             showing = true;
             effectTime = 0f;
 
+            DuckSoupSoundPlayer.PlayMedalReward(kind);
+
             if (transition != null)
                 StopCoroutine(transition);
 
             transitioning = true;
-
             transition = StartCoroutine(AnimateOpen());
         }
 
-        private static void SetMedal(
-            Image image,
-            bool visible)
+        private void LowerMenuMusic()
+        {
+            if (musicDucked)
+                return;
+
+            if (menuMusicFader == null)
+            {
+                Debug.LogWarning(
+                    "[MedalReward] Asigna Menu Music Fader " +
+                    "para bajar la musica.",
+                    this);
+
+                return;
+            }
+
+            musicMultiplierBeforeReward =
+                menuMusicFader.DuckingTargetMultiplier;
+
+            musicDucked = true;
+
+            menuMusicFader.SetDucking(
+                musicMultiplierBeforeReward * medalMusicMultiplier,
+                musicLowerSeconds);
+        }
+
+        private void RestoreMenuMusic(bool immediately)
+        {
+            if (!musicDucked)
+                return;
+
+            musicDucked = false;
+
+            if (menuMusicFader != null)
+            {
+                menuMusicFader.SetDucking(
+                    musicMultiplierBeforeReward,
+                    immediately ? 0f : musicRestoreSeconds);
+            }
+        }
+
+        private static void SetMedal(Image image, bool visible)
         {
             if (image == null)
                 return;
@@ -304,9 +351,7 @@ namespace DuckSoup.Features.GameFeel.Menu
             {
                 elapsed += Time.unscaledDeltaTime;
 
-                float t = Mathf.Clamp01(
-                    elapsed / duration);
-
+                float t = Mathf.Clamp01(elapsed / duration);
                 float scale;
 
                 if (t < 0.75f)
@@ -314,12 +359,12 @@ namespace DuckSoup.Features.GameFeel.Menu
                     float p = t / 0.75f;
 
                     float eased =
-                        1f - (1f - p) * (1f - p) * (1f - p);
+                        1f -
+                        (1f - p) *
+                        (1f - p) *
+                        (1f - p);
 
-                    scale = Mathf.Lerp(
-                        0.6f,
-                        1.08f,
-                        eased);
+                    scale = Mathf.Lerp(0.6f, 1.08f, eased);
                 }
                 else
                 {
@@ -332,11 +377,8 @@ namespace DuckSoup.Features.GameFeel.Menu
                             (t - 0.75f) / 0.25f));
                 }
 
-                visualRoot.localScale =
-                    originalScale * scale;
-
-                popupCanvasGroup.alpha =
-                    Mathf.Clamp01(t / 0.5f);
+                visualRoot.localScale = originalScale * scale;
+                popupCanvasGroup.alpha = Mathf.Clamp01(t / 0.5f);
 
                 yield return null;
             }
@@ -357,11 +399,13 @@ namespace DuckSoup.Features.GameFeel.Menu
             if (!showing || transitioning)
                 return;
 
+            DuckSoupSoundPlayer.FadeOutMedalReward(
+                medalSoundFadeSeconds);
+
             nextButton.interactable = false;
             popupCanvasGroup.interactable = false;
 
             transitioning = true;
-
             transition = StartCoroutine(AnimateClose());
         }
 
@@ -376,19 +420,24 @@ namespace DuckSoup.Features.GameFeel.Menu
             {
                 elapsed += Time.unscaledDeltaTime;
 
-                float t = Mathf.Clamp01(
-                    elapsed / duration);
-
+                float t = Mathf.Clamp01(elapsed / duration);
                 float eased = t * t;
 
                 visualRoot.localScale =
-                    originalScale *
-                    Mathf.Lerp(1f, 0.78f, eased);
+                    originalScale * Mathf.Lerp(1f, 0.78f, eased);
 
                 popupCanvasGroup.alpha = 1f - eased;
 
                 yield return null;
             }
+
+            // Terminar el fade del sonido antes de mostrar otra medalla.
+            float extraWait = Mathf.Max(
+                0f,
+                medalSoundFadeSeconds - elapsed);
+
+            if (extraWait > 0f)
+                yield return new WaitForSecondsRealtime(extraWait);
 
             transition = null;
             transitioning = false;
@@ -403,7 +452,6 @@ namespace DuckSoup.Features.GameFeel.Menu
                 return;
 
             float dt = Time.unscaledDeltaTime;
-
             effectTime += dt;
 
             if (shineRoot != null)
@@ -419,8 +467,7 @@ namespace DuckSoup.Features.GameFeel.Menu
                 medalRoot.anchoredPosition =
                     medalPosition +
                     Vector2.up *
-                    (Mathf.Sin(effectTime * floatSpeed) *
-                     floatDistance);
+                    (Mathf.Sin(effectTime * floatSpeed) * floatDistance);
             }
         }
 
@@ -449,6 +496,13 @@ namespace DuckSoup.Features.GameFeel.Menu
         private void OnDisable()
         {
             StopAllCoroutines();
+
+            if (ownsRewardAudio)
+                DuckSoupSoundPlayer.StopMedalReward();
+
+            ownsRewardAudio = false;
+
+            RestoreMenuMusic(true);
 
             transition = null;
             sequenceFinished = null;

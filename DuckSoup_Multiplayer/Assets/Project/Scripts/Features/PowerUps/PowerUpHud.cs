@@ -35,6 +35,9 @@ namespace DuckSoup.Features.PowerUps
         [SerializeField] private SinglePlayerBoardView singlePlayerBoard;
         [SerializeField] private TwoPlayerBoardView twoPlayerBoard;
 
+        [Header("Last seconds SFX")]
+        [SerializeField] private bool playLastSecondsWarning = true;
+
         private struct ComboPopup
         {
             public PlayerId Player;
@@ -53,6 +56,9 @@ namespace DuckSoup.Features.PowerUps
 
         private float feedbackLeft;
         private float sessionStartSeconds = 1f;
+
+        private float previousTimerSeconds;
+        private int lowestWarningPlayed = 4;
 
         public bool HasLiveSession => single != null
             ? !single.IsTimeUp
@@ -94,6 +100,8 @@ namespace DuckSoup.Features.PowerUps
             sessionStartSeconds =
                 Mathf.Max(0.01f, session.RemainingSeconds);
 
+            ResetFinalSecondsSound(session.RemainingSeconds);
+
             cards1 = cards2 = null;
             pending.Clear();
 
@@ -111,6 +119,8 @@ namespace DuckSoup.Features.PowerUps
 
             sessionStartSeconds =
                 Mathf.Max(0.01f, session.RemainingSeconds);
+
+            ResetFinalSecondsSound(session.RemainingSeconds);
 
             cards1 = cards2 = null;
             pending.Clear();
@@ -224,6 +234,49 @@ namespace DuckSoup.Features.PowerUps
                 if (feedbackLeft <= 0f)
                     feedbackText.enabled = false;
             }
+        }
+
+        private void ResetFinalSecondsSound(float remainingSeconds)
+        {
+            previousTimerSeconds = remainingSeconds;
+            lowestWarningPlayed = 4;
+        }
+
+        private void LateUpdate()
+        {
+            if (single == null && multi == null)
+                return;
+
+            float remaining = single != null
+                ? single.RemainingSeconds
+                : multi.RemainingSeconds;
+
+            bool advanced =
+                remaining < previousTimerSeconds;
+
+            previousTimerSeconds = remaining;
+
+            if (!playLastSecondsWarning ||
+                !advanced ||
+                Time.timeScale <= 0f ||
+                remaining <= 0f)
+            {
+                return;
+            }
+
+            int second = Mathf.CeilToInt(remaining);
+
+            if (second < 1 ||
+                second > 3 ||
+                second >= lowestWarningPlayed)
+            {
+                return;
+            }
+
+            lowestWarningPlayed = second;
+
+            DuckSoupSoundPlayer.Play(
+                DuckSoupSoundId.LastSecondsTick);
         }
 
         private void RenderPlayer(
