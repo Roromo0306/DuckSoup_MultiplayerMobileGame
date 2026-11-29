@@ -6,6 +6,7 @@ using DuckSoup.Features.SinglePlayer.Contracts;
 using DuckSoup.Features.SinglePlayer.Services;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DuckSoup.Features.SinglePlayer.Views
 {
@@ -31,6 +32,13 @@ namespace DuckSoup.Features.SinglePlayer.Views
         [SerializeField, Min(0.1f)]
         private float recipeMessageSeconds = 0.8f;
 
+        [Header("Background for text messages")]
+        [SerializeField] private Image overlayBackground;
+
+        [SerializeField]
+        private Color overlayTextColor =
+            new Color(1f, 0.741f, 0.271f, 1f);
+
         [Header("Countdown images")]
         [SerializeField] private CountdownSpriteView countdownSprites;
 
@@ -45,13 +53,15 @@ namespace DuckSoup.Features.SinglePlayer.Views
         private float messageRemaining;
         private bool initialized;
 
-        public void Initialize(SinglePlayerSession currentSession)
+        public void Initialize(
+            SinglePlayerSession currentSession)
         {
             if (initialized)
                 return;
 
             session = currentSession ??
-                throw new ArgumentNullException(nameof(currentSession));
+                throw new ArgumentNullException(
+                    nameof(currentSession));
 
             if (board == null ||
                 timerText == null ||
@@ -70,6 +80,7 @@ namespace DuckSoup.Features.SinglePlayer.Views
                 timePenaltyText.gameObject.SetActive(false);
 
             countdownText.gameObject.SetActive(false);
+            SetOverlayBackground(false);
             recipeCompletedText.gameObject.SetActive(false);
 
             RefreshHud(
@@ -99,11 +110,16 @@ namespace DuckSoup.Features.SinglePlayer.Views
         {
             HideRecipeCompleted();
 
-            countdownText.enabled =
-                countdownSprites == null ||
-                !countdownSprites.TryShow(message);
+            bool usesCountdownImage =
+                countdownSprites != null &&
+                countdownSprites.TryShow(message);
 
+            countdownText.enabled = !usesCountdownImage;
+            countdownText.color = overlayTextColor;
             countdownText.text = message;
+
+            SetOverlayBackground(!usesCountdownImage);
+
             countdownText.gameObject.SetActive(true);
 
             if (overlayShake != null &&
@@ -118,7 +134,18 @@ namespace DuckSoup.Features.SinglePlayer.Views
         public void HideOverlay()
         {
             countdownSprites?.Hide();
+
+            SetOverlayBackground(false);
             countdownText.gameObject.SetActive(false);
+        }
+
+        private void SetOverlayBackground(bool visible)
+        {
+            if (overlayBackground == null)
+                return;
+
+            overlayBackground.raycastTarget = false;
+            overlayBackground.gameObject.SetActive(visible);
         }
 
         private void ShowTimePenalty()
@@ -142,10 +169,12 @@ namespace DuckSoup.Features.SinglePlayer.Views
             board.Refresh();
         }
 
-        public void RefreshHud(float seconds, int recipes)
+        public void RefreshHud(
+            float seconds,
+            int recipes)
         {
-            int remaining =
-                Mathf.CeilToInt(Mathf.Max(0f, seconds));
+            int remaining = Mathf.CeilToInt(
+                Mathf.Max(0f, seconds));
 
             timerText.text =
                 $"{remaining / 60:00}:{remaining % 60:00}";
@@ -179,6 +208,7 @@ namespace DuckSoup.Features.SinglePlayer.Views
 
             recipeCompletedText.text = "RECIPE COMPLETED!";
             recipeCompletedText.gameObject.SetActive(true);
+
             messageRemaining = recipeMessageSeconds;
 
             RefreshHud(
@@ -188,12 +218,13 @@ namespace DuckSoup.Features.SinglePlayer.Views
 
         private void Update()
         {
-            if (timePenaltyText != null && penaltyRemaining > 0f)
+            if (timePenaltyText != null &&
+                penaltyRemaining > 0f)
             {
                 penaltyRemaining -= Time.deltaTime;
 
-                timePenaltyText.alpha =
-                    Mathf.Clamp01(penaltyRemaining / 0.25f);
+                timePenaltyText.alpha = Mathf.Clamp01(
+                    penaltyRemaining / 0.25f);
 
                 if (penaltyRemaining <= 0f)
                     timePenaltyText.gameObject.SetActive(false);

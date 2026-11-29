@@ -17,7 +17,7 @@ namespace DuckSoup.Features.UI
             if (countdownImage != null)
             {
                 countdownImage.raycastTarget = false;
-                countdownImage.preserveAspect = true;
+                countdownImage.preserveAspect = false ;
             }
 
             Hide();

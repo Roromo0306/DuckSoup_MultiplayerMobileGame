@@ -7,6 +7,7 @@ using DuckSoup.Features.TwoPlayer.Contracts;
 using DuckSoup.Features.TwoPlayer.Services;
 using TMPro;
 using UnityEngine;
+using UnityEngine.UI;
 
 namespace DuckSoup.Features.TwoPlayer.Views
 {
@@ -18,22 +19,28 @@ namespace DuckSoup.Features.TwoPlayer.Views
         [SerializeField] private TextMeshProUGUI timerText;
         [SerializeField] private TextMeshProUGUI overlayText;
 
-        [Header("Old score")]
+        [Header("Background for text messages")]
+        [SerializeField] private Image overlayBackground;
+
+        [SerializeField]
+        private Color overlayTextColor =
+            new Color(1f, 0.741f, 0.271f, 1f);
+
+        [Header("Old score (optional; leave empty)")]
         [SerializeField] private TextMeshProUGUI scoreText;
 
-        [Header("New 3-text score")]
+        [Header("New 3-text score: P1 - P2")]
         [SerializeField] private TextMeshProUGUI player1ScoreText;
         [SerializeField] private TextMeshProUGUI scoreSeparator;
         [SerializeField] private TextMeshProUGUI player2ScoreText;
 
-        [Header("Score animation")]
+        [Header("Optional score animation")]
         [SerializeField] private ScoreNumberFeel player1ScoreNumber;
         [SerializeField] private ScoreNumberFeel player2ScoreNumber;
 
         [Header("Other game feel")]
         [SerializeField] private TimerMusicFeel timerMusic;
         [SerializeField] private UIShakeFeel overlayShake;
-
         [SerializeField] private GameplayOverlaySound overlaySound;
 
         [Header("Countdown images")]
@@ -66,9 +73,14 @@ namespace DuckSoup.Features.TwoPlayer.Views
             roundTitle = title;
 
             if (overlaySound == null)
-                overlaySound = overlayText.GetComponent<GameplayOverlaySound>();
+            {
+                overlaySound =
+                    overlayText.GetComponent<GameplayOverlaySound>();
+            }
 
             overlayText.gameObject.SetActive(false);
+            SetOverlayBackground(false);
+
             player1ScoreText.gameObject.SetActive(true);
             player2ScoreText.gameObject.SetActive(true);
 
@@ -124,14 +136,19 @@ namespace DuckSoup.Features.TwoPlayer.Views
             if (overlaySound != null)
                 overlaySound.SetOverlayCue(message);
 
-            overlayText.enabled =
-                countdownSprites == null ||
-                !countdownSprites.TryShow(message);
+            bool usesCountdownImage =
+                countdownSprites != null &&
+                countdownSprites.TryShow(message);
+
+            overlayText.enabled = !usesCountdownImage;
+            overlayText.color = overlayTextColor;
 
             overlayText.text =
                 finishCue || intermissionCue
                     ? "FINISH"
                     : message;
+
+            SetOverlayBackground(!usesCountdownImage);
 
             overlayText.gameObject.SetActive(true);
 
@@ -142,7 +159,18 @@ namespace DuckSoup.Features.TwoPlayer.Views
         public void HideOverlay()
         {
             countdownSprites?.Hide();
+
+            SetOverlayBackground(false);
             overlayText.gameObject.SetActive(false);
+        }
+
+        private void SetOverlayBackground(bool visible)
+        {
+            if (overlayBackground == null)
+                return;
+
+            overlayBackground.raycastTarget = false;
+            overlayBackground.gameObject.SetActive(visible);
         }
 
         public void RefreshBoard()
@@ -155,8 +183,8 @@ namespace DuckSoup.Features.TwoPlayer.Views
             int player1Score,
             int player2Score)
         {
-            int total =
-                Mathf.CeilToInt(Mathf.Max(0f, remainingSeconds));
+            int total = Mathf.CeilToInt(
+                Mathf.Max(0f, remainingSeconds));
 
             timerText.text =
                 $"{total / 60:00}:{total % 60:00}";
