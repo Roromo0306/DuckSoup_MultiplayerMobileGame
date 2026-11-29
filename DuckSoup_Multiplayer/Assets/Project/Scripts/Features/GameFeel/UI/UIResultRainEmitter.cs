@@ -1,4 +1,3 @@
-
 using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.UI;
@@ -15,14 +14,14 @@ namespace DuckSoup.Features.GameFeel.UI
         }
 
         [Header("REFERENCES")]
-        [Tooltip("Panel completo del jugador.")]
+        [Tooltip("Rectangulo completo de resultados de este jugador.")]
         [SerializeField] private RectTransform area;
 
-        [Tooltip("Capa UI comun, fuera de los paneles girados.")]
+        [Tooltip("Se ajusta automaticamente al Area para aislar los efectos.")]
         [SerializeField] private RectTransform renderRoot;
 
         [Header("ORIENTATION")]
-        [Tooltip("Invertir manualmente la direccion de caida.")]
+        [Tooltip("Invierte la caida respecto a la orientacion del Area.")]
         [SerializeField] private bool invertFallDirection = false;
 
         [Header("EMISSION")]
@@ -49,12 +48,10 @@ namespace DuckSoup.Features.GameFeel.UI
 
         [Header("CONFETTI")]
         [SerializeField]
-        private Vector2 confettiWidthRange =
-            new Vector2(12f, 22f);
+        private Vector2 confettiWidthRange = new Vector2(12f, 22f);
 
         [SerializeField]
-        private Vector2 confettiHeightRange =
-            new Vector2(9f, 17f);
+        private Vector2 confettiHeightRange = new Vector2(9f, 17f);
 
         [SerializeField, Min(0f)]
         private float confettiSway = 18f;
@@ -70,42 +67,18 @@ namespace DuckSoup.Features.GameFeel.UI
 
         [Header("RAIN")]
         [SerializeField]
-        private Vector2 rainWidthRange =
-            new Vector2(10f, 16f);
+        private Vector2 rainWidthRange = new Vector2(10f, 16f);
 
         [SerializeField]
-        private Vector2 rainLengthRange =
-            new Vector2(50f, 80f);
+        private Vector2 rainLengthRange = new Vector2(50f, 80f);
 
         [SerializeField]
-        private Color rainColor =
-            new Color32(120, 200, 255, 255);
-
-        private RectTransform viewport;
-
-        private readonly Vector3[] panelCorners =
-            new Vector3[4];
-
-        private readonly List<Piece> active =
-            new List<Piece>();
-
-        private readonly Stack<Piece> pool =
-            new Stack<Piece>();
-
-        private static Sprite whiteSprite;
-
-        private EffectType currentEffect;
-        private bool emitting;
-        private bool fallUpwards;
-
-        private float emissionLeft;
-        private float spawnAccumulator;
+        private Color rainColor = new Color32(120, 200, 255, 255);
 
         private sealed class Piece
         {
             public RectTransform rect;
             public Image image;
-
             public Color color;
 
             public float age;
@@ -117,9 +90,15 @@ namespace DuckSoup.Features.GameFeel.UI
             public float rotationSpeed;
         }
 
-        // --------------------------------------------
-        // PUBLIC METHODS
-        // --------------------------------------------
+        private readonly List<Piece> active = new List<Piece>();
+        private readonly Stack<Piece> pool = new Stack<Piece>();
+
+        private RectTransform viewport;
+        private EffectType currentEffect;
+
+        private bool emitting;
+        private float emissionLeft;
+        private float spawnAccumulator;
 
         public void PlayWinner()
         {
@@ -138,9 +117,10 @@ namespace DuckSoup.Features.GameFeel.UI
             spawnAccumulator = 0f;
 
             for (int i = active.Count - 1; i >= 0; i--)
-            {
                 Recycle(i);
-            }
+
+            if (viewport != null)
+                viewport.gameObject.SetActive(false);
         }
 
         [ContextMenu("TEST - Winner Confetti")]
@@ -163,170 +143,97 @@ namespace DuckSoup.Features.GameFeel.UI
             StopEffect();
         }
 
-        // --------------------------------------------
-        // INITIALIZATION
-        // --------------------------------------------
-
         private void StartEffect(EffectType effect)
         {
-            if (!isActiveAndEnabled)
-            {
-                Debug.LogWarning(
-                    "[UIResultRainEmitter] El objeto esta desactivado.",
-                    this);
-                return;
-            }
+            StopEffect();
 
-            if (area == null || renderRoot == null)
+            if (!isActiveAndEnabled)
+                return;
+
+            if (area == null)
             {
                 Debug.LogError(
-                    "[UIResultRainEmitter] Asigna Area y Render Root.",
+                    "[UIResultRainEmitter] Asigna el Area del jugador.",
                     this);
+
                 return;
             }
 
-            StopEffect();
+            if (!area.gameObject.activeInHierarchy)
+                return;
 
             EnsureViewport();
 
+            viewport.gameObject.SetActive(true);
             Canvas.ForceUpdateCanvases();
-            RefreshViewport();
 
-            if (viewport.rect.width < 10f ||
-                viewport.rect.height < 10f)
+            if (viewport.rect.width <= 0f ||
+                viewport.rect.height <= 0f)
             {
+                viewport.gameObject.SetActive(false);
+
                 Debug.LogError(
-                    "[UIResultRainEmitter] El panel no tiene " +
-                    "un tamano valido: " + viewport.rect.size,
+                    "[UIResultRainEmitter] El Area tiene un tamano cero.",
                     this);
+
                 return;
             }
 
-            // Detectar la orientacion del panel.
-            // Un panel girado 180 grados cae hacia
-            // su parte inferior visual (arriba en pantalla).
-            fallUpwards =
-                Vector3.Dot(
-                    area.up.normalized,
-                    renderRoot.up.normalized) < 0f;
-
-            if (invertFallDirection)
-                fallUpwards = !fallUpwards;
-
             currentEffect = effect;
-
             emitting = true;
-            emissionLeft = emissionDuration;
+
+            emissionLeft = Mathf.Max(0.1f, emissionDuration);
             spawnAccumulator = 0f;
 
-            viewport.SetAsLastSibling();
-
-            // Primera tanda distribuida por el panel.
-            int initial = effect == EffectType.Rain
-                ? 24
-                : 12;
+            int initial = effect == EffectType.Rain ? 24 : 12;
 
             for (int i = 0; i < initial; i++)
-            {
                 SpawnPiece(true);
-            }
         }
 
         private void EnsureViewport()
         {
-            if (viewport != null)
-                return;
+            // Cada emisor dibuja dentro de su propia zona.
+            renderRoot = area;
 
-            // IMPORTANTE:
-            // Este objeto NO se crea dentro del panel
-            // girado, sino dentro del Render Root comun.
-            GameObject go = new GameObject(
-                "ResultFX_" + gameObject.name,
-                typeof(RectTransform),
-                typeof(RectMask2D));
+            if (viewport == null)
+            {
+                GameObject go = new GameObject(
+                    "ResultFX_" + gameObject.name,
+                    typeof(RectTransform),
+                    typeof(CanvasRenderer),
+                    typeof(Image),
+                    typeof(Mask));
 
-            viewport = go.GetComponent<RectTransform>();
+                viewport = go.GetComponent<RectTransform>();
+                go.layer = area.gameObject.layer;
+
+                Image maskImage = go.GetComponent<Image>();
+
+                maskImage.sprite = null;
+                maskImage.type = Image.Type.Simple;
+                maskImage.color = Color.white;
+                maskImage.raycastTarget = false;
+                maskImage.maskable = true;
+
+                // La imagen sirve para recortar,
+                // pero no se muestra como fondo.
+                go.GetComponent<Mask>().showMaskGraphic = false;
+            }
 
             viewport.SetParent(renderRoot, false);
 
-            viewport.anchorMin = new Vector2(0.5f, 0.5f);
-            viewport.anchorMax = new Vector2(0.5f, 0.5f);
-
+            viewport.anchorMin = Vector2.zero;
+            viewport.anchorMax = Vector2.one;
             viewport.pivot = new Vector2(0.5f, 0.5f);
-            viewport.localScale = Vector3.one;
-            viewport.localRotation = Quaternion.identity;
-        }
-
-        private void RefreshViewport()
-        {
-            if (viewport == null || area == null ||
-                renderRoot == null)
-                return;
-
-            area.GetWorldCorners(panelCorners);
-
-            float minX = float.MaxValue;
-            float maxX = float.MinValue;
-            float minY = float.MaxValue;
-            float maxY = float.MinValue;
-
-            for (int i = 0; i < 4; i++)
-            {
-                // Convertimos el panel, aunque este girado,
-                // a coordenadas de la capa comun.
-                Vector3 local =
-                    renderRoot.InverseTransformPoint(
-                        panelCorners[i]);
-
-                minX = Mathf.Min(minX, local.x);
-                maxX = Mathf.Max(maxX, local.x);
-
-                minY = Mathf.Min(minY, local.y);
-                maxY = Mathf.Max(maxY, local.y);
-            }
-
-            viewport.sizeDelta = new Vector2(
-                Mathf.Max(1f, maxX - minX),
-                Mathf.Max(1f, maxY - minY));
-
-            viewport.localPosition = new Vector3(
-                (minX + maxX) * 0.5f,
-                (minY + maxY) * 0.5f,
-                0f);
 
             viewport.localRotation = Quaternion.identity;
             viewport.localScale = Vector3.one;
-        }
 
-        // --------------------------------------------
-        // WHITE UI SPRITE
-        // --------------------------------------------
+            viewport.offsetMin = Vector2.zero;
+            viewport.offsetMax = Vector2.zero;
 
-        private static Sprite GetWhiteSprite()
-        {
-            if (whiteSprite != null)
-                return whiteSprite;
-
-            Texture2D texture = new Texture2D(
-                2, 2, TextureFormat.RGBA32, false);
-
-            texture.SetPixels(new Color[]
-            {
-                Color.white,
-                Color.white,
-                Color.white,
-                Color.white
-            });
-
-            texture.Apply();
-
-            whiteSprite = Sprite.Create(
-                texture,
-                new Rect(0f, 0f, 2f, 2f),
-                new Vector2(0.5f, 0.5f),
-                100f);
-
-            return whiteSprite;
+            viewport.SetAsLastSibling();
         }
 
         private Piece GetPiece()
@@ -340,18 +247,21 @@ namespace DuckSoup.Features.GameFeel.UI
                 typeof(CanvasRenderer),
                 typeof(Image));
 
-            RectTransform rect =
-                go.GetComponent<RectTransform>();
+            RectTransform rect = go.GetComponent<RectTransform>();
+
+            go.layer = viewport.gameObject.layer;
 
             rect.SetParent(viewport, false);
 
-            rect.anchorMin = new Vector2(0.5f, 0.5f);
-            rect.anchorMax = new Vector2(0.5f, 0.5f);
+            rect.anchorMin = rect.anchorMax =
+                new Vector2(0.5f, 0.5f);
+
             rect.pivot = new Vector2(0.5f, 0.5f);
 
             Image image = go.GetComponent<Image>();
 
-            image.sprite = GetWhiteSprite();
+            image.sprite = null;
+            image.type = Image.Type.Simple;
             image.raycastTarget = false;
             image.maskable = true;
 
@@ -362,23 +272,19 @@ namespace DuckSoup.Features.GameFeel.UI
             };
         }
 
-        // --------------------------------------------
-        // PARTICLE SPAWNING
-        // --------------------------------------------
-
         private void SpawnPiece(bool randomizeProgress)
         {
             Piece p = GetPiece();
 
             p.rect.gameObject.SetActive(true);
-            p.rect.SetAsLastSibling();
 
             p.age = 0f;
             p.phase = Random.Range(0f, Mathf.PI * 2f);
 
             if (currentEffect == EffectType.Rain)
             {
-                p.lifetime = rainFallTime *
+                p.lifetime =
+                    Mathf.Max(0.1f, rainFallTime) *
                     Random.Range(0.9f, 1.1f);
 
                 p.rect.sizeDelta = new Vector2(
@@ -392,7 +298,8 @@ namespace DuckSoup.Features.GameFeel.UI
             }
             else
             {
-                p.lifetime = confettiFallTime *
+                p.lifetime =
+                    Mathf.Max(0.1f, confettiFallTime) *
                     Random.Range(0.85f, 1.15f);
 
                 p.rect.sizeDelta = new Vector2(
@@ -403,14 +310,15 @@ namespace DuckSoup.Features.GameFeel.UI
                     confettiColors != null &&
                     confettiColors.Length > 0
                         ? confettiColors[
-                            Random.Range(
-                                0, confettiColors.Length)]
+                            Random.Range(0, confettiColors.Length)]
                         : Color.yellow;
 
-                p.sway = Random.Range(0f, confettiSway);
+                p.sway = Random.Range(
+                    0f,
+                    Mathf.Max(0f, confettiSway));
+
                 p.angle = Random.Range(0f, 360f);
-                p.rotationSpeed =
-                    Random.Range(-150f, 150f);
+                p.rotationSpeed = Random.Range(-150f, 150f);
             }
 
             float halfWidth = Mathf.Max(
@@ -419,18 +327,13 @@ namespace DuckSoup.Features.GameFeel.UI
                 horizontalPadding -
                 p.rect.sizeDelta.x * 0.5f);
 
-            p.startX = Random.Range(
-                -halfWidth, halfWidth);
+            p.startX = Random.Range(-halfWidth, halfWidth);
 
             if (randomizeProgress)
-            {
-                p.age = p.lifetime *
-                    Random.Range(0f, 0.75f);
-            }
+                p.age = p.lifetime * Random.Range(0f, 0.75f);
 
-            p.image.sprite = GetWhiteSprite();
-            p.image.enabled = true;
             p.rect.localScale = Vector3.one;
+            p.image.enabled = true;
 
             active.Add(p);
             RenderPiece(p);
@@ -443,24 +346,33 @@ namespace DuckSoup.Features.GameFeel.UI
                 Mathf.Max(1f, Mathf.Max(range.x, range.y)));
         }
 
-        // --------------------------------------------
-        // UPDATE
-        // --------------------------------------------
-
         private void Update()
         {
             if (!emitting && active.Count == 0)
                 return;
 
+            if (area == null ||
+                !area.gameObject.activeInHierarchy ||
+                viewport == null)
+            {
+                StopEffect();
+                return;
+            }
+
             float dt = Time.unscaledDeltaTime;
 
             if (emitting)
             {
+                float emissionDt = continuousEmission
+                    ? dt
+                    : Mathf.Min(dt, Mathf.Max(0f, emissionLeft));
+
                 float rate = currentEffect == EffectType.Rain
                     ? rainPerSecond
                     : confettiPerSecond;
 
-                spawnAccumulator += dt * rate;
+                spawnAccumulator +=
+                    emissionDt * Mathf.Max(0f, rate);
 
                 int amount = Mathf.Min(
                     40,
@@ -483,52 +395,44 @@ namespace DuckSoup.Features.GameFeel.UI
             for (int i = active.Count - 1; i >= 0; i--)
             {
                 Piece p = active[i];
-
                 p.age += dt;
-                RenderPiece(p);
 
                 if (p.age >= p.lifetime)
                     Recycle(i);
+                else
+                    RenderPiece(p);
             }
+
+            if (!emitting && active.Count == 0)
+                viewport.gameObject.SetActive(false);
         }
 
         private void RenderPiece(Piece p)
         {
-            float t = Mathf.Clamp01(
-                p.age / Mathf.Max(0.1f, p.lifetime));
+            float t = Mathf.Clamp01(p.age / p.lifetime);
 
-            float halfHeight =
-                viewport.rect.height * 0.5f;
+            float halfHeight = viewport.rect.height * 0.5f;
+            float margin = p.rect.sizeDelta.y;
 
-            float startY;
-            float endY;
+            float startY = invertFallDirection
+                ? -halfHeight - margin
+                : halfHeight + margin;
 
-            if (fallUpwards)
-            {
-                startY = -halfHeight;
-                endY = halfHeight +
-                    p.rect.sizeDelta.y;
-            }
-            else
-            {
-                startY = halfHeight;
-                endY = -halfHeight -
-                    p.rect.sizeDelta.y;
-            }
-
-            float y = Mathf.Lerp(startY, endY, t);
+            float endY = invertFallDirection
+                ? halfHeight + margin
+                : -halfHeight - margin;
 
             float x = p.startX +
-                p.sway * Mathf.Sin(
-                    p.age * 3.5f + p.phase);
+                p.sway * Mathf.Sin(p.age * 3.5f + p.phase);
 
-            p.rect.anchoredPosition =
-                new Vector2(x, y);
+            p.rect.anchoredPosition = new Vector2(
+                x,
+                Mathf.Lerp(startY, endY, t));
 
-            p.rect.localRotation =
-                Quaternion.Euler(
-                    0f, 0f,
-                    p.angle + p.rotationSpeed * p.age);
+            p.rect.localRotation = Quaternion.Euler(
+                0f,
+                0f,
+                p.angle + p.rotationSpeed * p.age);
 
             Color color = p.color;
 
@@ -541,23 +445,13 @@ namespace DuckSoup.Features.GameFeel.UI
         private void Recycle(int index)
         {
             Piece p = active[index];
-
             active.RemoveAt(index);
 
-            if (p.rect != null)
-                p.rect.gameObject.SetActive(false);
-
-            pool.Push(p);
-        }
-
-        private void LateUpdate()
-        {
-            if (viewport == null)
+            if (p.rect == null)
                 return;
 
-            // El area sigue al panel aunque este se
-            // anime o cambie de posicion.
-            RefreshViewport();
+            p.rect.gameObject.SetActive(false);
+            pool.Push(p);
         }
 
         private void OnDisable()
