@@ -2681,8 +2681,8 @@ MonoBehaviour:
   rightNativeConfetti: {fileID: 0}
   duckControllers:
   - {fileID: 9100000, guid: 56c3a06f7c13ce94e82ae130f9f2da3d, type: 2}
-  - {fileID: 0}
-  - {fileID: 0}
+  - {fileID: 9100000, guid: 7a546c4edf1e30446956d8f652fbb9d0, type: 2}
+  - {fileID: 9100000, guid: 0d647af071e25d64d99033be04d9449b, type: 2}
   - {fileID: 0}
   player1DuckAnimator: {fileID: 1072479363}
   player2DuckAnimator: {fileID: 1659620748}
@@ -4440,7 +4440,7 @@ MonoBehaviour:
   m_OnCullStateChanged:
     m_PersistentCalls:
       m_Calls: []
-  m_Sprite: {fileID: 21300000, guid: c8713253a7428ab42a00e6e5a0d23edc, type: 3}
+  m_Sprite: {fileID: 21300000, guid: 210d50132be84814ba77ba90be095f3a, type: 3}
   m_Type: 0
   m_PreserveAspect: 0
   m_FillCenter: 1
